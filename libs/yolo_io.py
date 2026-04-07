@@ -47,21 +47,32 @@ class YOLOWriter:
         return class_index, x_center, y_center, w, h
 
     def save(self, class_list=[], target_file=None):
+        # Resolve paths first so we can read existing classes.txt before opening it for write.
+        if target_file is None:
+            txt_path = self.filename + TXT_EXT
+            classes_file = os.path.join(os.path.dirname(os.path.abspath(self.filename)), "classes.txt")
+        else:
+            txt_path = target_file
+            classes_file = os.path.join(os.path.dirname(os.path.abspath(target_file)), "classes.txt")
 
-        out_file = None  # Update yolo .txt
-        out_class_file = None   # Update class list .txt
+        # Preserve existing class indices (YOLO labels in other images still refer to this order).
+        merged = []
+        if os.path.isfile(classes_file):
+            try:
+                with codecs.open(classes_file, 'r', encoding=ENCODE_METHOD) as cf:
+                    merged = [line.strip() for line in cf if line.strip()]
+            except EnvironmentError:
+                merged = []
+        for c in class_list:
+            if c and c not in merged:
+                merged.append(c)
+        class_list = merged
 
         if target_file is None:
-            out_file = open(
-            self.filename + TXT_EXT, 'w', encoding=ENCODE_METHOD)
-            classes_file = os.path.join(os.path.dirname(os.path.abspath(self.filename)), "classes.txt")
-            out_class_file = open(classes_file, 'w')
-
+            out_file = open(txt_path, 'w', encoding=ENCODE_METHOD)
         else:
-            out_file = codecs.open(target_file, 'w', encoding=ENCODE_METHOD)
-            classes_file = os.path.join(os.path.dirname(os.path.abspath(target_file)), "classes.txt")
-            out_class_file = open(classes_file, 'w')
-
+            out_file = codecs.open(txt_path, 'w', encoding=ENCODE_METHOD)
+        out_class_file = codecs.open(classes_file, 'w', encoding=ENCODE_METHOD)
 
         for box in self.box_list:
             class_index, x_center, y_center, w, h = self.bnd_box_to_yolo_line(box, class_list)

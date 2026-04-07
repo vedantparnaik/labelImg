@@ -1367,6 +1367,8 @@ class MainWindow(QMainWindow, WindowMixin):
 
         self.last_open_dir = dir_path
         self.dir_name = dir_path
+        if self.label_file_format == LabelFileFormat.YOLO:
+            self.merge_classes_txt_from_dir(dir_path)
         self.file_path = None
         self.file_list_widget.clear()
         self.m_img_list = self.scan_all_images(dir_path)
@@ -1616,6 +1618,27 @@ class MainWindow(QMainWindow, WindowMixin):
                     else:
                         self.label_hist.append(line)
 
+    def refresh_default_label_combo(self):
+        self.default_label_combo_box.cb.clear()
+        self.default_label_combo_box.cb.addItems(self.label_hist)
+
+    def merge_classes_txt_from_dir(self, dir_path):
+        """Merge dataset classes.txt into label_hist (fixes lost classes when saving YOLO, see #482)."""
+        if not dir_path:
+            return
+        p = os.path.join(ustr(dir_path), 'classes.txt')
+        if not os.path.isfile(p):
+            return
+        try:
+            with codecs.open(p, 'r', 'utf8') as f:
+                for line in f:
+                    line = line.strip()
+                    if line and line not in self.label_hist:
+                        self.label_hist.append(line)
+        except EnvironmentError:
+            pass
+        self.refresh_default_label_combo()
+
     def load_pascal_xml_by_filename(self, xml_path):
         if self.file_path is None:
             return
@@ -1636,6 +1659,7 @@ class MainWindow(QMainWindow, WindowMixin):
             return
 
         self.set_format(FORMAT_YOLO)
+        self.merge_classes_txt_from_dir(os.path.dirname(os.path.abspath(ustr(txt_path))))
         t_yolo_parse_reader = YoloReader(txt_path, self.image)
         shapes = t_yolo_parse_reader.get_shapes()
         print(shapes)
